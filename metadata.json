@@ -1,0 +1,6 @@
+{
+  "name": "SA Travel",
+  "description": "SA Travel Space Concierge — South African travel booking, payment, and concierge platform by SM Productions Studios.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

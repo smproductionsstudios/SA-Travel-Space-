@@ -1,0 +1,13 @@
+{
+  "name": "sa-travel-space-concierge-webhook-backend",
+  "version": "1.0.0",
+  "description": "Server-side PayFast ITN & Yoco webhook verification and email proxy for SA Travel Space Concierge (SM Productions Studios)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "firebase-admin": "^12.5.0"
+  }
+}

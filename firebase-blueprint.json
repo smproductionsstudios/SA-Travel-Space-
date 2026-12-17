@@ -1,0 +1,289 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated customer profile with POPIA consent and contact details.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "email": { "type": "string" },
+        "phoneNumber": { "type": "string" },
+        "emailVerified": { "type": "boolean" },
+        "popiaConsent": { "type": "boolean" },
+        "preferredContact": { "type": "string", "enum": ["EMAIL", "WHATSAPP", "PHONE"] },
+        "passportOrIdHint": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fullName", "email", "phoneNumber", "emailVerified", "popiaConsent", "preferredContact", "createdAt", "updatedAt"]
+    },
+    "AdminAccount": {
+      "title": "AdminAccount",
+      "description": "Authorized SA Travel Space Concierge administrator record.",
+      "type": "object",
+      "properties": {
+        "adminUid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "grantedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adminUid", "email", "displayName", "grantedBy", "createdAt"]
+    },
+    "PlatformSettings": {
+      "title": "PlatformSettings",
+      "description": "Admin-configurable deposit percentages, reservation expiry, fees, and gateway settings.",
+      "type": "object",
+      "properties": {
+        "depositPercent": { "type": "integer" },
+        "reservationExpiryHours": { "type": "integer" },
+        "paymentDeadlineHours": { "type": "integer" },
+        "cancellationWindowHours": { "type": "integer" },
+        "defaultGateway": { "type": "string", "enum": ["PAYFAST", "YOCO"] },
+        "gatewayMode": { "type": "string", "enum": ["SANDBOX", "PRODUCTION"] },
+        "whatsappNumber": { "type": "string" },
+        "supportEmail": { "type": "string" },
+        "updatedBy": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["depositPercent", "reservationExpiryHours", "paymentDeadlineHours", "cancellationWindowHours", "defaultGateway", "gatewayMode", "whatsappNumber", "supportEmail", "updatedBy", "updatedAt"]
+    },
+    "CatalogService": {
+      "title": "CatalogService",
+      "description": "Curated travel services, flights, accommodation, vehicles, and venues priced in ZAR cents.",
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string",
+          "enum": ["DOMESTIC_FLIGHT", "INTERNATIONAL_FLIGHT", "HOTEL", "GUESTHOUSE_BNB", "CAR_RENTAL", "CONFERENCE_VENUE", "MEETING_SPACE", "HOLIDAY_ACCOMMODATION"]
+        },
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "location": { "type": "string" },
+        "providerName": { "type": "string" },
+        "basePriceCents": { "type": "integer" },
+        "serviceFeeCents": { "type": "integer" },
+        "unitLabel": { "type": "string" },
+        "supplierConfirmationRequired": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "capacityLabel": { "type": "string" },
+        "imageKey": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["category", "title", "subtitle", "location", "providerName", "basePriceCents", "serviceFeeCents", "unitLabel", "supplierConfirmationRequired", "active", "capacityLabel", "imageKey", "createdAt", "updatedAt"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Customer travel booking or reservation with separate booking and payment statuses.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "bookingReference": { "type": "string" },
+        "reservationReference": { "type": "string" },
+        "serviceCategory": {
+          "type": "string",
+          "enum": ["DOMESTIC_FLIGHT", "INTERNATIONAL_FLIGHT", "HOTEL", "GUESTHOUSE_BNB", "CAR_RENTAL", "CONFERENCE_VENUE", "MEETING_SPACE", "HOLIDAY_ACCOMMODATION"]
+        },
+        "serviceId": { "type": "string" },
+        "serviceTitle": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerEmail": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "departureLocation": { "type": "string" },
+        "destination": { "type": "string" },
+        "checkInDate": { "type": "string" },
+        "checkOutDate": { "type": "string" },
+        "adults": { "type": "integer" },
+        "children": { "type": "integer" },
+        "roomOrVehicleRequirements": { "type": "string" },
+        "specialRequests": { "type": "string" },
+        "supplierConfirmationRequired": { "type": "boolean" },
+        "bookingStatus": {
+          "type": "string",
+          "enum": ["PENDING", "AWAITING_PAYMENT", "AWAITING_SUPPLIER_CONFIRMATION", "CONFIRMED", "CANCELLED", "EXPIRED", "COMPLETED"]
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["UNPAID", "DEPOSIT_PAID", "PARTIALLY_PAID", "FULLY_PAID", "FAILED", "REFUND_PENDING", "REFUNDED"]
+        },
+        "paymentOption": {
+          "type": "string",
+          "enum": ["FULL_PAYMENT", "DEPOSIT_PAYMENT", "RESERVE_NOW_PAY_LATER"]
+        },
+        "totalAmountCents": { "type": "integer" },
+        "serviceFeeCents": { "type": "integer" },
+        "depositRequiredCents": { "type": "integer" },
+        "amountPaidCents": { "type": "integer" },
+        "balanceDueCents": { "type": "integer" },
+        "currency": { "type": "string" },
+        "reservationExpiresAt": { "type": "string", "format": "date-time" },
+        "paymentDeadlineAt": { "type": "string", "format": "date-time" },
+        "supplierConfirmedBy": { "type": "string" },
+        "adminNotes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "bookingReference", "serviceCategory", "serviceTitle", "customerName", "customerEmail", "customerPhone", "departureLocation", "destination", "checkInDate", "checkOutDate", "adults", "children", "roomOrVehicleRequirements", "specialRequests", "supplierConfirmationRequired", "bookingStatus", "paymentStatus", "paymentOption", "totalAmountCents", "serviceFeeCents", "depositRequiredCents", "amountPaidCents", "balanceDueCents", "currency", "createdAt", "updatedAt"]
+    },
+    "PaymentRecord": {
+      "title": "PaymentRecord",
+      "description": "Server-verified payment intent and settlement record (no raw card details).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "bookingId": { "type": "string" },
+        "bookingReference": { "type": "string" },
+        "gateway": { "type": "string", "enum": ["PAYFAST", "YOCO"] },
+        "paymentType": { "type": "string", "enum": ["FULL_PAYMENT", "DEPOSIT_PAYMENT", "BALANCE_SETTLEMENT"] },
+        "amountCents": { "type": "integer" },
+        "currency": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING_VERIFICATION", "VERIFIED", "FAILED", "REFUND_PENDING", "REFUNDED"] },
+        "idempotencyKey": { "type": "string" },
+        "gatewayReference": { "type": "string" },
+        "checkoutUrl": { "type": "string" },
+        "verifiedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "bookingId", "bookingReference", "gateway", "paymentType", "amountCents", "currency", "status", "idempotencyKey", "createdAt", "updatedAt"]
+    },
+    "PaymentTransaction": {
+      "title": "PaymentTransaction",
+      "description": "Immutable gateway webhook or reconciliation transaction ledger entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "bookingId": { "type": "string" },
+        "paymentId": { "type": "string" },
+        "gateway": { "type": "string", "enum": ["PAYFAST", "YOCO"] },
+        "eventType": { "type": "string" },
+        "gatewayTxId": { "type": "string" },
+        "amountCents": { "type": "integer" },
+        "currency": { "type": "string" },
+        "signatureVerified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "bookingId", "paymentId", "gateway", "eventType", "gatewayTxId", "amountCents", "currency", "signatureVerified", "createdAt"]
+    },
+    "RefundRecord": {
+      "title": "RefundRecord",
+      "description": "Booking refund request and gateway refund settlement status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "bookingId": { "type": "string" },
+        "bookingReference": { "type": "string" },
+        "paymentId": { "type": "string" },
+        "amountCents": { "type": "integer" },
+        "reason": { "type": "string" },
+        "status": { "type": "string", "enum": ["REFUND_PENDING", "REFUNDED", "REJECTED"] },
+        "gatewayRefundId": { "type": "string" },
+        "processedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "bookingId", "bookingReference", "paymentId", "amountCents", "reason", "status", "createdAt", "updatedAt"]
+    },
+    "NotificationRecord": {
+      "title": "NotificationRecord",
+      "description": "Email and WhatsApp notification dispatch log reflecting real provider delivery status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "bookingId": { "type": "string" },
+        "channel": { "type": "string", "enum": ["EMAIL", "WHATSAPP"] },
+        "eventType": { "type": "string" },
+        "recipient": { "type": "string" },
+        "subject": { "type": "string" },
+        "body": { "type": "string" },
+        "deliveryStatus": { "type": "string", "enum": ["QUEUED_PENDING_PROVIDER", "DELIVERED", "PROVIDER_UNCONFIGURED", "FAILED"] },
+        "providerMessageId": { "type": "string" },
+        "errorMessage": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "channel", "eventType", "recipient", "subject", "body", "deliveryStatus", "createdAt", "updatedAt"]
+    },
+    "CustomerEnquiry": {
+      "title": "CustomerEnquiry",
+      "description": "Customer concierge and support enquiry thread.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerEmail": { "type": "string" },
+        "bookingReference": { "type": "string" },
+        "subject": { "type": "string" },
+        "message": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "IN_PROGRESS", "RESOLVED"] },
+        "adminResponse": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "customerName", "customerEmail", "subject", "message", "status", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable operational and security audit event.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string" },
+        "actorRole": { "type": "string", "enum": ["CUSTOMER", "ADMIN", "WEBHOOK"] },
+        "action": { "type": "string" },
+        "targetCollection": { "type": "string" },
+        "targetId": { "type": "string" },
+        "summary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorRole", "action", "targetCollection", "targetId", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Customer profile records strictly isolated per user or admin."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminAccount" },
+      "description": "Authorized administrator registry."
+    },
+    "/platformSettings/{docId}": {
+      "schema": { "$ref": "#/entities/PlatformSettings" },
+      "description": "Configurable deposit percentages, expiry windows, fees, and gateway mode."
+    },
+    "/catalogServices/{serviceId}": {
+      "schema": { "$ref": "#/entities/CatalogService" },
+      "description": "Travel services, accommodation, car rentals, and conference/meeting spaces."
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Customer travel bookings and reserve-now-pay-later reservations."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/PaymentRecord" },
+      "description": "Payment intents and gateway-verified settlement statuses."
+    },
+    "/paymentTransactions/{txId}": {
+      "schema": { "$ref": "#/entities/PaymentTransaction" },
+      "description": "Immutable payment gateway transaction ledger."
+    },
+    "/refunds/{refundId}": {
+      "schema": { "$ref": "#/entities/RefundRecord" },
+      "description": "Refund requests and gateway refund records."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/NotificationRecord" },
+      "description": "Transactional email and WhatsApp notification status records."
+    },
+    "/enquiries/{enquiryId}": {
+      "schema": { "$ref": "#/entities/CustomerEnquiry" },
+      "description": "Customer support enquiries and concierge responses."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Append-only operational and security audit log."
+    }
+  }
+}

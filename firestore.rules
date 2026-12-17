@@ -1,0 +1,455 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (('email_verified' in request.auth.token) &&
+         ('email' in request.auth.token) &&
+         request.auth.token.email_verified == true &&
+         request.auth.token.email == 'sandilemasukuproductions@gmail.com')
+      );
+    }
+
+    function isValidServiceCategory(cat) {
+      return cat in [
+        'DOMESTIC_FLIGHT',
+        'INTERNATIONAL_FLIGHT',
+        'HOTEL',
+        'GUESTHOUSE_BNB',
+        'CAR_RENTAL',
+        'CONFERENCE_VENUE',
+        'MEETING_SPACE',
+        'HOLIDAY_ACCOMMODATION'
+      ];
+    }
+
+    function isValidBookingStatus(status) {
+      return status in [
+        'PENDING',
+        'AWAITING_PAYMENT',
+        'AWAITING_SUPPLIER_CONFIRMATION',
+        'CONFIRMED',
+        'CANCELLED',
+        'EXPIRED',
+        'COMPLETED'
+      ];
+    }
+
+    function isValidPaymentStatus(status) {
+      return status in [
+        'UNPAID',
+        'DEPOSIT_PAID',
+        'PARTIALLY_PAID',
+        'FULLY_PAID',
+        'FAILED',
+        'REFUND_PENDING',
+        'REFUNDED'
+      ];
+    }
+
+    function isValidPaymentOption(opt) {
+      return opt in ['FULL_PAYMENT', 'DEPOSIT_PAYMENT', 'RESERVE_NOW_PAY_LATER'];
+    }
+
+    // --- VALIDATION HELPERS ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+             data.phoneNumber is string && data.phoneNumber.size() >= 5 && data.phoneNumber.size() <= 32 &&
+             data.emailVerified is bool &&
+             data.popiaConsent is bool &&
+             data.preferredContact in ['EMAIL', 'WHATSAPP', 'PHONE'] &&
+             (!('passportOrIdHint' in data) || (data.passportOrIdHint is string && data.passportOrIdHint.size() <= 60));
+    }
+
+    function isValidAdminAccount(data) {
+      return data.adminUid is string && data.adminUid.size() >= 1 && data.adminUid.size() <= 128 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+             data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 120 &&
+             data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128;
+    }
+
+    function isValidPlatformSettings(data) {
+      return data.depositPercent is int && data.depositPercent >= 10 && data.depositPercent <= 90 &&
+             data.reservationExpiryHours is int && data.reservationExpiryHours >= 1 && data.reservationExpiryHours <= 720 &&
+             data.paymentDeadlineHours is int && data.paymentDeadlineHours >= 1 && data.paymentDeadlineHours <= 720 &&
+             data.cancellationWindowHours is int && data.cancellationWindowHours >= 0 && data.cancellationWindowHours <= 720 &&
+             data.defaultGateway in ['PAYFAST', 'YOCO'] &&
+             data.gatewayMode in ['SANDBOX', 'PRODUCTION'] &&
+             data.whatsappNumber is string && data.whatsappNumber.size() >= 5 && data.whatsappNumber.size() <= 32 &&
+             data.supportEmail is string && data.supportEmail.size() >= 3 && data.supportEmail.size() <= 160 &&
+             data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128;
+    }
+
+    function isValidCatalogService(data) {
+      return isValidServiceCategory(data.category) &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+             data.subtitle is string && data.subtitle.size() >= 2 && data.subtitle.size() <= 240 &&
+             data.location is string && data.location.size() >= 2 && data.location.size() <= 120 &&
+             data.providerName is string && data.providerName.size() >= 2 && data.providerName.size() <= 120 &&
+             data.basePriceCents is int && data.basePriceCents >= 0 && data.basePriceCents <= 500000000 &&
+             data.serviceFeeCents is int && data.serviceFeeCents >= 0 && data.serviceFeeCents <= 50000000 &&
+             data.unitLabel is string && data.unitLabel.size() >= 2 && data.unitLabel.size() <= 40 &&
+             data.supplierConfirmationRequired is bool &&
+             data.active is bool &&
+             data.capacityLabel is string && data.capacityLabel.size() >= 1 && data.capacityLabel.size() <= 80 &&
+             data.imageKey is string && data.imageKey.size() >= 1 && data.imageKey.size() <= 60;
+    }
+
+    function isValidBooking(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.bookingReference is string && data.bookingReference.size() >= 6 && data.bookingReference.size() <= 40 &&
+             (!('reservationReference' in data) || (data.reservationReference is string && data.reservationReference.size() <= 40)) &&
+             isValidServiceCategory(data.serviceCategory) &&
+             (!('serviceId' in data) || (data.serviceId is string && data.serviceId.size() <= 128)) &&
+             data.serviceTitle is string && data.serviceTitle.size() >= 2 && data.serviceTitle.size() <= 160 &&
+             data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 120 &&
+             data.customerEmail is string && data.customerEmail.size() >= 3 && data.customerEmail.size() <= 160 &&
+             data.customerPhone is string && data.customerPhone.size() >= 5 && data.customerPhone.size() <= 32 &&
+             data.departureLocation is string && data.departureLocation.size() <= 120 &&
+             data.destination is string && data.destination.size() >= 2 && data.destination.size() <= 120 &&
+             data.checkInDate is string && data.checkInDate.size() >= 8 && data.checkInDate.size() <= 20 &&
+             data.checkOutDate is string && data.checkOutDate.size() >= 8 && data.checkOutDate.size() <= 20 &&
+             data.adults is int && data.adults >= 1 && data.adults <= 200 &&
+             data.children is int && data.children >= 0 && data.children <= 100 &&
+             data.roomOrVehicleRequirements is string && data.roomOrVehicleRequirements.size() <= 300 &&
+             data.specialRequests is string && data.specialRequests.size() <= 600 &&
+             data.supplierConfirmationRequired is bool &&
+             isValidBookingStatus(data.bookingStatus) &&
+             isValidPaymentStatus(data.paymentStatus) &&
+             isValidPaymentOption(data.paymentOption) &&
+             data.totalAmountCents is int && data.totalAmountCents >= 0 && data.totalAmountCents <= 500000000 &&
+             data.serviceFeeCents is int && data.serviceFeeCents >= 0 && data.serviceFeeCents <= 50000000 &&
+             data.depositRequiredCents is int && data.depositRequiredCents >= 0 && data.depositRequiredCents <= 500000000 &&
+             data.amountPaidCents is int && data.amountPaidCents >= 0 && data.amountPaidCents <= 500000000 &&
+             data.balanceDueCents is int && data.balanceDueCents >= 0 && data.balanceDueCents <= 500000000 &&
+             data.currency == 'ZAR' &&
+             (!('reservationExpiresAt' in data) || data.reservationExpiresAt is timestamp) &&
+             (!('paymentDeadlineAt' in data) || data.paymentDeadlineAt is timestamp) &&
+             (!('supplierConfirmedBy' in data) || (data.supplierConfirmedBy is string && data.supplierConfirmedBy.size() <= 128)) &&
+             (!('adminNotes' in data) || (data.adminNotes is string && data.adminNotes.size() <= 600));
+    }
+
+    function isAllowedCustomerBookingUpdate() {
+      let isCancel = !(existing().bookingStatus in ['COMPLETED', 'CANCELLED', 'EXPIRED']) &&
+        incoming().bookingStatus == 'CANCELLED' &&
+        (
+          (existing().amountPaidCents == 0 &&
+           incoming().paymentStatus == existing().paymentStatus &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['bookingStatus', 'updatedAt'])) ||
+          (existing().amountPaidCents > 0 &&
+           incoming().paymentStatus == 'REFUND_PENDING' &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['bookingStatus', 'paymentStatus', 'updatedAt']))
+        );
+      let isExpire = existing().bookingStatus in ['PENDING', 'AWAITING_PAYMENT'] &&
+        existing().amountPaidCents == 0 &&
+        'reservationExpiresAt' in existing() &&
+        existing().reservationExpiresAt is timestamp &&
+        request.time > existing().reservationExpiresAt &&
+        incoming().bookingStatus == 'EXPIRED' &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['bookingStatus', 'updatedAt']);
+      return isCancel || isExpire;
+    }
+
+    function isValidPaymentRecord(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.bookingId is string && data.bookingId.size() >= 1 && data.bookingId.size() <= 128 &&
+             data.bookingReference is string && data.bookingReference.size() >= 6 && data.bookingReference.size() <= 40 &&
+             data.gateway in ['PAYFAST', 'YOCO'] &&
+             data.paymentType in ['FULL_PAYMENT', 'DEPOSIT_PAYMENT', 'BALANCE_SETTLEMENT'] &&
+             data.amountCents is int && data.amountCents > 0 && data.amountCents <= 500000000 &&
+             data.currency == 'ZAR' &&
+             data.status in ['PENDING_VERIFICATION', 'VERIFIED', 'FAILED', 'REFUND_PENDING', 'REFUNDED'] &&
+             data.idempotencyKey is string && data.idempotencyKey.size() >= 8 && data.idempotencyKey.size() <= 128 &&
+             (!('gatewayReference' in data) || (data.gatewayReference is string && data.gatewayReference.size() <= 128)) &&
+             (!('checkoutUrl' in data) || (data.checkoutUrl is string && data.checkoutUrl.size() <= 1000)) &&
+             (!('verifiedBy' in data) || (data.verifiedBy is string && data.verifiedBy.size() <= 128));
+    }
+
+    function isValidPaymentTransaction(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.bookingId is string && data.bookingId.size() >= 1 && data.bookingId.size() <= 128 &&
+             data.paymentId is string && data.paymentId.size() >= 1 && data.paymentId.size() <= 128 &&
+             data.gateway in ['PAYFAST', 'YOCO'] &&
+             data.eventType is string && data.eventType.size() >= 2 && data.eventType.size() <= 60 &&
+             data.gatewayTxId is string && data.gatewayTxId.size() >= 2 && data.gatewayTxId.size() <= 128 &&
+             data.amountCents is int && data.amountCents >= 0 && data.amountCents <= 500000000 &&
+             data.currency == 'ZAR' &&
+             data.signatureVerified is bool;
+    }
+
+    function isValidRefund(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.bookingId is string && data.bookingId.size() >= 1 && data.bookingId.size() <= 128 &&
+             data.bookingReference is string && data.bookingReference.size() >= 6 && data.bookingReference.size() <= 40 &&
+             data.paymentId is string && data.paymentId.size() >= 1 && data.paymentId.size() <= 128 &&
+             data.amountCents is int && data.amountCents > 0 && data.amountCents <= 500000000 &&
+             data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 400 &&
+             data.status in ['REFUND_PENDING', 'REFUNDED', 'REJECTED'] &&
+             (!('gatewayRefundId' in data) || (data.gatewayRefundId is string && data.gatewayRefundId.size() <= 128)) &&
+             (!('processedBy' in data) || (data.processedBy is string && data.processedBy.size() <= 128));
+    }
+
+    function isValidNotification(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             (!('bookingId' in data) || (data.bookingId is string && data.bookingId.size() <= 128)) &&
+             data.channel in ['EMAIL', 'WHATSAPP'] &&
+             data.eventType is string && data.eventType.size() >= 2 && data.eventType.size() <= 60 &&
+             data.recipient is string && data.recipient.size() >= 3 && data.recipient.size() <= 160 &&
+             data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 180 &&
+             data.body is string && data.body.size() >= 2 && data.body.size() <= 2000 &&
+             data.deliveryStatus in ['QUEUED_PENDING_PROVIDER', 'DELIVERED', 'PROVIDER_UNCONFIGURED', 'FAILED'] &&
+             (!('providerMessageId' in data) || (data.providerMessageId is string && data.providerMessageId.size() <= 160)) &&
+             (!('errorMessage' in data) || (data.errorMessage is string && data.errorMessage.size() <= 400));
+    }
+
+    function isValidEnquiry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 120 &&
+             data.customerEmail is string && data.customerEmail.size() >= 3 && data.customerEmail.size() <= 160 &&
+             (!('bookingReference' in data) || (data.bookingReference is string && data.bookingReference.size() <= 40)) &&
+             data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 160 &&
+             data.message is string && data.message.size() >= 5 && data.message.size() <= 1500 &&
+             data.status in ['OPEN', 'IN_PROGRESS', 'RESOLVED'] &&
+             (!('adminResponse' in data) || (data.adminResponse is string && data.adminResponse.size() <= 1500));
+    }
+
+    function isValidAuditLog(data) {
+      return data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 &&
+             data.actorRole in ['CUSTOMER', 'ADMIN', 'WEBHOOK'] &&
+             data.action is string && data.action.size() >= 2 && data.action.size() <= 80 &&
+             data.targetCollection is string && data.targetCollection.size() >= 2 && data.targetCollection.size() <= 60 &&
+             data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
+             data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 500;
+    }
+
+    // --- COLLECTION RULES ---
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'fullName', 'email', 'phoneNumber', 'emailVerified', 'popiaConsent', 'preferredContact', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'fullName', 'email', 'phoneNumber', 'emailVerified', 'popiaConsent', 'preferredContact', 'passportOrIdHint', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       (request.auth.uid == userId || isAdmin()) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'email', 'phoneNumber', 'emailVerified', 'popiaConsent', 'preferredContact', 'passportOrIdHint', 'updatedAt']);
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+                       isValidId(adminUid) &&
+                       incoming().adminUid == adminUid &&
+                       incoming().keys().hasAll(['adminUid', 'email', 'displayName', 'grantedBy', 'createdAt']) &&
+                       incoming().keys().hasOnly(['adminUid', 'email', 'displayName', 'grantedBy', 'createdAt']) &&
+                       isValidAdminAccount(incoming()) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+      allow delete: if isAdmin() && isValidId(adminUid);
+    }
+
+    match /platformSettings/{docId} {
+      allow get: if isSignedIn() && docId == 'config';
+      allow create: if isAdmin() &&
+                       docId == 'config' &&
+                       incoming().keys().hasAll(['depositPercent', 'reservationExpiryHours', 'paymentDeadlineHours', 'cancellationWindowHours', 'defaultGateway', 'gatewayMode', 'whatsappNumber', 'supportEmail', 'updatedBy', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['depositPercent', 'reservationExpiryHours', 'paymentDeadlineHours', 'cancellationWindowHours', 'defaultGateway', 'gatewayMode', 'whatsappNumber', 'supportEmail', 'updatedBy', 'updatedAt']) &&
+                       isValidPlatformSettings(incoming()) &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+      allow update: if isAdmin() &&
+                       docId == 'config' &&
+                       isValidPlatformSettings(incoming()) &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['depositPercent', 'reservationExpiryHours', 'paymentDeadlineHours', 'cancellationWindowHours', 'defaultGateway', 'gatewayMode', 'whatsappNumber', 'supportEmail', 'updatedBy', 'updatedAt']);
+    }
+
+    match /catalogServices/{serviceId} {
+      allow get: if isSignedIn() && isValidId(serviceId);
+      allow list: if isSignedIn();
+      allow create: if isAdmin() &&
+                       isValidId(serviceId) &&
+                       incoming().keys().hasAll(['category', 'title', 'subtitle', 'location', 'providerName', 'basePriceCents', 'serviceFeeCents', 'unitLabel', 'supplierConfirmationRequired', 'active', 'capacityLabel', 'imageKey', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['category', 'title', 'subtitle', 'location', 'providerName', 'basePriceCents', 'serviceFeeCents', 'unitLabel', 'supplierConfirmationRequired', 'active', 'capacityLabel', 'imageKey', 'createdAt', 'updatedAt']) &&
+                       isValidCatalogService(incoming()) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+      allow update: if isAdmin() &&
+                       isValidId(serviceId) &&
+                       isValidCatalogService(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+      allow delete: if isAdmin() && isValidId(serviceId);
+    }
+
+    match /bookings/{bookingId} {
+      allow get: if isSignedIn() && isValidId(bookingId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+                       isValidId(bookingId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'bookingReference', 'serviceCategory', 'serviceTitle', 'customerName', 'customerEmail', 'customerPhone', 'departureLocation', 'destination', 'checkInDate', 'checkOutDate', 'adults', 'children', 'roomOrVehicleRequirements', 'specialRequests', 'supplierConfirmationRequired', 'bookingStatus', 'paymentStatus', 'paymentOption', 'totalAmountCents', 'serviceFeeCents', 'depositRequiredCents', 'amountPaidCents', 'balanceDueCents', 'currency', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'bookingReference', 'reservationReference', 'serviceCategory', 'serviceId', 'serviceTitle', 'customerName', 'customerEmail', 'customerPhone', 'departureLocation', 'destination', 'checkInDate', 'checkOutDate', 'adults', 'children', 'roomOrVehicleRequirements', 'specialRequests', 'supplierConfirmationRequired', 'bookingStatus', 'paymentStatus', 'paymentOption', 'totalAmountCents', 'serviceFeeCents', 'depositRequiredCents', 'amountPaidCents', 'balanceDueCents', 'currency', 'reservationExpiresAt', 'paymentDeadlineAt', 'supplierConfirmedBy', 'adminNotes', 'createdAt', 'updatedAt']) &&
+                       isValidBooking(incoming()) &&
+                       incoming().amountPaidCents == 0 &&
+                       incoming().balanceDueCents == (incoming().totalAmountCents + incoming().serviceFeeCents) &&
+                       incoming().paymentStatus == 'UNPAID' &&
+                       incoming().bookingStatus in ['PENDING', 'AWAITING_PAYMENT', 'AWAITING_SUPPLIER_CONFIRMATION'] &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+      allow update: if isSignedIn() &&
+                       isValidId(bookingId) &&
+                       isValidBooking(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().bookingReference == existing().bookingReference &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       (isAdmin() || (existing().userId == request.auth.uid && isAllowedCustomerBookingUpdate()));
+    }
+
+    match /payments/{paymentId} {
+      allow get: if isSignedIn() && isValidId(paymentId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+                       isValidId(paymentId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'bookingId', 'bookingReference', 'gateway', 'paymentType', 'amountCents', 'currency', 'status', 'idempotencyKey', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'bookingId', 'bookingReference', 'gateway', 'paymentType', 'amountCents', 'currency', 'status', 'idempotencyKey', 'gatewayReference', 'checkoutUrl', 'verifiedBy', 'createdAt', 'updatedAt']) &&
+                       isValidPaymentRecord(incoming()) &&
+                       incoming().status == 'PENDING_VERIFICATION' &&
+                       exists(/databases/$(database)/documents/bookings/$(incoming().bookingId)) &&
+                       get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.userId == request.auth.uid &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+      allow update: if isAdmin() &&
+                       isValidId(paymentId) &&
+                       isValidPaymentRecord(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().bookingId == existing().bookingId &&
+                       incoming().idempotencyKey == existing().idempotencyKey &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+    }
+
+    match /paymentTransactions/{txId} {
+      allow get: if isSignedIn() && isValidId(txId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isAdmin() &&
+                       isValidId(txId) &&
+                       incoming().keys().hasAll(['userId', 'bookingId', 'paymentId', 'gateway', 'eventType', 'gatewayTxId', 'amountCents', 'currency', 'signatureVerified', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'bookingId', 'paymentId', 'gateway', 'eventType', 'gatewayTxId', 'amountCents', 'currency', 'signatureVerified', 'createdAt']) &&
+                       isValidPaymentTransaction(incoming()) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+    }
+
+    match /refunds/{refundId} {
+      allow get: if isSignedIn() && isValidId(refundId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+                       isValidId(refundId) &&
+                       (incoming().userId == request.auth.uid || isAdmin()) &&
+                       incoming().keys().hasAll(['userId', 'bookingId', 'bookingReference', 'paymentId', 'amountCents', 'reason', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'bookingId', 'bookingReference', 'paymentId', 'amountCents', 'reason', 'status', 'gatewayRefundId', 'processedBy', 'createdAt', 'updatedAt']) &&
+                       isValidRefund(incoming()) &&
+                       incoming().status == 'REFUND_PENDING' &&
+                       exists(/databases/$(database)/documents/bookings/$(incoming().bookingId)) &&
+                       get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.userId == incoming().userId &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+      allow update: if isAdmin() &&
+                       isValidId(refundId) &&
+                       isValidRefund(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().bookingId == existing().bookingId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() && isValidId(notificationId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+                       isValidId(notificationId) &&
+                       (incoming().userId == request.auth.uid || isAdmin()) &&
+                       incoming().keys().hasAll(['userId', 'channel', 'eventType', 'recipient', 'subject', 'body', 'deliveryStatus', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'bookingId', 'channel', 'eventType', 'recipient', 'subject', 'body', 'deliveryStatus', 'providerMessageId', 'errorMessage', 'createdAt', 'updatedAt']) &&
+                       isValidNotification(incoming()) &&
+                       incoming().deliveryStatus in ['QUEUED_PENDING_PROVIDER', 'PROVIDER_UNCONFIGURED'] &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+      allow update: if isAdmin() &&
+                       isValidId(notificationId) &&
+                       isValidNotification(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+    }
+
+    match /enquiries/{enquiryId} {
+      allow get: if isSignedIn() && isValidId(enquiryId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+                       isValidId(enquiryId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'customerName', 'customerEmail', 'subject', 'message', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'customerName', 'customerEmail', 'bookingReference', 'subject', 'message', 'status', 'adminResponse', 'createdAt', 'updatedAt']) &&
+                       isValidEnquiry(incoming()) &&
+                       incoming().status == 'OPEN' &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+      allow update: if isAdmin() &&
+                       isValidId(enquiryId) &&
+                       isValidEnquiry(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+    }
+
+    match /auditLogs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isSignedIn() &&
+                       isValidId(logId) &&
+                       (incoming().actorUid == request.auth.uid || isAdmin()) &&
+                       incoming().keys().hasAll(['actorUid', 'actorRole', 'action', 'targetCollection', 'targetId', 'summary', 'createdAt']) &&
+                       incoming().keys().hasOnly(['actorUid', 'actorRole', 'action', 'targetCollection', 'targetId', 'summary', 'createdAt']) &&
+                       isValidAuditLog(incoming()) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+    }
+  }
+}
